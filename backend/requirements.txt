@@ -1,0 +1,17 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+mysql-connector-python
+pydantic
+pydantic-settings
+python-dotenv
+pandas
+numpy
+scikit-learn
+joblib
+matplotlib
+seaborn
+scipy
+pillow
+pwdlib[argon2]
+PyJWT
