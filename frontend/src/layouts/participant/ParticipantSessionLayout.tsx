@@ -9,14 +9,17 @@ function ParticipantSessionLayout() {
   const location = useLocation()
 
   const session = location.state as {
+    sessionId?: string
     mode?: SessionMode
     participantId?: string
   } | null
 
+  const sessionId = session?.sessionId
   const mode = session?.mode
   const participantId = session?.participantId
 
   if (
+    !sessionId ||
     (mode !== 'training' && mode !== 'prediction') ||
     !participantId
   ) {
@@ -25,6 +28,7 @@ function ParticipantSessionLayout() {
 
   return (
     <BankingSessionProvider
+      sessionId={sessionId}
       participantId={participantId}
       mode={mode}
     >

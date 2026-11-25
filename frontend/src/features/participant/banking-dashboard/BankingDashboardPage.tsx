@@ -8,7 +8,7 @@ import { bankingTasks } from '../session/bankingTasks'
 function BankingDashboardPage() {
   const navigate = useNavigate()
 
-  const { participantId, mode } = useBankingSession()
+  const { sessionId, participantId, mode } = useBankingSession()
 
   const {
     completedCount,
@@ -22,6 +22,7 @@ function BankingDashboardPage() {
   const handleStartTask = (route: string) => {
     navigate(route, {
       state: {
+        sessionId,
         mode,
         participantId,
       },

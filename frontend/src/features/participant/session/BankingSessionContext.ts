@@ -1,4 +1,3 @@
-
 import { createContext } from 'react'
 
 import type {
@@ -7,6 +6,7 @@ import type {
 } from '../../../types/models/session'
 
 export interface BankingSessionContextType {
+  sessionId: string
   participantId: string
   mode: SessionMode
   taskResults: TaskResult[]

@@ -38,17 +38,20 @@ function ParticipantTaskPage() {
   const { taskId } = useParams()
   const navigate = useNavigate()
 
-  const { participantId, mode, addTaskResult } = useBankingSession()
+  const { sessionId, participantId, mode, addTaskResult } = useBankingSession()
 
+  // Preserve the complete session when returning to the dashboard
   const handleBack = () => {
     navigate('/banking', {
       state: {
+        sessionId,
         participantId,
         mode,
       },
     })
   }
 
+  // Preserve the complete session when moving between tasks
   const handleTaskComplete = (result: TaskResult) => {
     addTaskResult(result)
 
@@ -61,6 +64,7 @@ function ParticipantTaskPage() {
     if (nextTask) {
       navigate(nextTask.route, {
         state: {
+          sessionId,
           participantId,
           mode,
         },
@@ -68,6 +72,7 @@ function ParticipantTaskPage() {
     } else {
       navigate('/banking/completion', {
         state: {
+          sessionId,
           participantId,
           mode,
         },
@@ -140,7 +145,11 @@ function ParticipantTaskPage() {
       return (
         <Navigate
           to="/banking"
-          state={{ participantId, mode }}
+          state={{
+            sessionId,
+            participantId,
+            mode,
+          }}
           replace
         />
       )

@@ -3,13 +3,16 @@
 .env.*
 !.env.example
 
-# Python
+# Python virtual environments
+.venv/
+.venv-*/
+venv/
+env/
+
+# Python cache
 __pycache__/
 *.py[cod]
 *.pyo
-venv/
-.venv/
-env/
 
 # Jupyter Notebook
 .ipynb_checkpoints/
@@ -19,9 +22,10 @@ env/
 *.xlsx
 *.xls
 *.sqlite
+*.sqlite3
 *.db
 
-# Machine Learning models
+# Machine Learning models (generated)
 *.pkl
 *.pickle
 *.joblib
@@ -32,6 +36,10 @@ env/
 
 # Logs
 *.log
+
+# Banking project datasets
+data/raw/
+data/processed/
 
 # VS Code
 .vscode/
@@ -44,34 +52,3 @@ desktop.ini
 # Temporary files
 temp/
 tmp/
-
-# Python virtual environments
-.venv/
-.venv-*/
-
-# Environment variables and secrets
-.env
-.env.*
-!.env.example
-
-# Banking project datasets
-data/raw/
-data/processed/
-
-# Temporary and generated files
-__pycache__/
-*.pyc
-*.log
-
-# Database files
-*.db
-*.sqlite
-*.sqlite3
-
-# Trained model files (generated)
-*.joblib
-*.pkl
-
-# Jupyter checkpoints
-.ipynb_checkpoints/
-

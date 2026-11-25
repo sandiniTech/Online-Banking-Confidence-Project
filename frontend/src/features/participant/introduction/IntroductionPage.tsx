@@ -1,6 +1,7 @@
 
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, Navigate } from 'react-router-dom'
+import { createSession } from '../../../services/api/session'
 
 type SessionMode = 'training' | 'prediction'
 
@@ -11,22 +12,43 @@ function IntroductionPage() {
   const mode = (location.state as { mode?: SessionMode } | null)?.mode
 
   const [participantId, setParticipantId] = useState('')
+  const [isLoading, setIsLoading] = useState(false)
+  const [errorMessage, setErrorMessage] = useState('')
 
   if (mode !== 'training' && mode !== 'prediction') {
     return <Navigate to="/mode-selection" replace />
   }
 
-  const handleContinue = () => {
+  const handleContinue = async () => {
     const trimmedId = participantId.trim()
 
-    if (!trimmedId) return
+    if (!trimmedId || isLoading) return
 
-    navigate('/banking', {
-      state: {
+    setIsLoading(true)
+    setErrorMessage('')
+
+    try {
+      const session = await createSession({
+        participant_id: trimmedId,
         mode,
-        participantId: trimmedId,
-      },
-    })
+      })
+
+      navigate('/banking', {
+        state: {
+          sessionId: session.id,
+          mode,
+          participantId: trimmedId,
+        },
+      })
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : 'Unable to create your session. Please try again.',
+      )
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   return (
@@ -133,15 +155,25 @@ function IntroductionPage() {
                 id="participantId"
                 type="text"
                 value={participantId}
-                onChange={(event) => setParticipantId(event.target.value)}
+                onChange={(event) => {
+                  setParticipantId(event.target.value)
+                  setErrorMessage('')
+                }}
                 placeholder="Enter your assigned participant ID"
-                className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                disabled={isLoading}
+                className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100"
               />
 
               <p className="text-xs text-slate-500 mt-2">
                 Use the anonymous ID assigned to you by the researcher.
                 Do not enter your name or other personal information.
               </p>
+
+              {errorMessage && (
+                <div className="mt-4 p-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">
+                  {errorMessage}
+                </div>
+              )}
             </div>
 
             <div className="mt-8 flex flex-col sm:flex-row justify-between gap-4">
@@ -150,7 +182,10 @@ function IntroductionPage() {
                 className="text-sm font-medium text-slate-500 hover:text-slate-800 py-3"
                 onClick={(event) => {
                   event.preventDefault()
-                  navigate('/mode-selection')
+
+                  if (!isLoading) {
+                    navigate('/mode-selection')
+                  }
                 }}
               >
                 ← Change Session Mode
@@ -159,10 +194,12 @@ function IntroductionPage() {
               <button
                 type="button"
                 onClick={handleContinue}
-                disabled={!participantId.trim()}
+                disabled={!participantId.trim() || isLoading}
                 className="px-7 py-3 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed transition"
               >
-                Continue to Banking →
+                {isLoading
+                  ? 'Creating Session...'
+                  : 'Continue to Banking →'}
               </button>
             </div>
 
