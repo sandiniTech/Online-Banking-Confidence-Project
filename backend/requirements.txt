@@ -15,3 +15,4 @@ scipy
 pillow
 pwdlib[argon2]
 PyJWT
+shap==0.54.1

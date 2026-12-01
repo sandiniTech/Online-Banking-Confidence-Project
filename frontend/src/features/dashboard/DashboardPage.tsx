@@ -1,5 +1,23 @@
 
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+
+const API_URL = 'http://127.0.0.1:8000/api/v1/researcher/dashboard-stats'
+
+interface DashboardStats {
+  total_participants: number
+  total_sessions: number
+  training_sessions: number
+  prediction_sessions: number
+  total_task_records: number
+  completed_tasks: number
+  total_predictions: number
+  completion_rate: number
+  low_confidence_count: number
+  medium_confidence_count: number
+  high_confidence_count: number
+  total_confidence_labels: number
+}
 
 const bankingTasks = [
   {
@@ -34,34 +52,89 @@ const bankingTasks = [
   },
 ]
 
-const summaryCards = [
-  {
-    title: 'Participants',
-    value: '—',
-    description: 'Awaiting collected data',
-    icon: 'P',
-  },
-  {
-    title: 'Task Attempts',
-    value: '—',
-    description: 'Awaiting collected data',
-    icon: 'T',
-  },
-  {
-    title: 'Completed Tasks',
-    value: '—',
-    description: 'Awaiting collected data',
-    icon: 'C',
-  },
-  {
-    title: 'Average Confidence',
-    value: '—',
-    description: 'Awaiting collected data',
-    icon: 'A',
-  },
-]
-
 function DashboardPage() {
+  const [stats, setStats] = useState<DashboardStats | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    async function fetchDashboardStats() {
+      try {
+        setLoading(true)
+        setError(null)
+
+        const response = await fetch(API_URL, {
+          signal: controller.signal,
+        })
+
+        if (!response.ok) {
+          throw new Error(
+            `Failed to load dashboard statistics (${response.status})`,
+          )
+        }
+
+        const data: DashboardStats = await response.json()
+        setStats(data)
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') {
+          return
+        }
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load dashboard statistics.',
+        )
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false)
+        }
+      }
+    }
+
+    fetchDashboardStats()
+
+    return () => {
+      controller.abort()
+    }
+  }, [])
+
+  const summaryCards = [
+    {
+      title: 'Participants',
+      value: stats?.total_participants.toLocaleString() ?? '—',
+      description: loading
+        ? 'Loading participant data...'
+        : 'Total registered participants',
+      icon: 'P',
+    },
+    {
+      title: 'Task Attempts',
+      value: stats?.total_task_records.toLocaleString() ?? '—',
+      description: loading
+        ? 'Loading task records...'
+        : 'Total recorded banking task attempts',
+      icon: 'T',
+    },
+    {
+      title: 'Completed Tasks',
+      value: stats?.completed_tasks.toLocaleString() ?? '—',
+      description: loading
+        ? 'Loading completed tasks...'
+        : `${stats?.completion_rate ?? 0}% completion rate`,
+      icon: 'C',
+    },
+  ]
+
+  const confidenceTotal = stats?.total_confidence_labels ?? 0
+
+  const confidencePercentage = (count: number) =>
+    confidenceTotal > 0
+      ? ((count / confidenceTotal) * 100).toFixed(1)
+      : '0.0'
+
   return (
     <div className="space-y-8">
 
@@ -91,6 +164,23 @@ function DashboardPage() {
         </div>
       </section>
 
+      {/* API Error Message */}
+      {error && (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-4">
+          <p className="text-sm font-medium text-red-700">
+            Unable to load dashboard statistics.
+          </p>
+
+          <p className="mt-1 text-sm text-red-600">
+            {error}
+          </p>
+
+          <p className="mt-1 text-xs text-red-500">
+            Please make sure the backend server is running.
+          </p>
+        </div>
+      )}
+
       {/* Summary Cards */}
       <section>
         <div className="mb-4">
@@ -104,6 +194,8 @@ function DashboardPage() {
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+
+          {/* Existing Summary Cards */}
           {summaryCards.map((card) => (
             <div
               key={card.title}
@@ -128,6 +220,127 @@ function DashboardPage() {
               </p>
             </div>
           ))}
+
+          {/* Confidence Distribution Card */}
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-medium text-slate-500">
+                Confidence Distribution
+              </p>
+
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-sm font-bold text-blue-600">
+                A
+              </div>
+            </div>
+
+            {loading ? (
+              <h3 className="mt-4 text-3xl font-bold text-slate-900">
+                Loading...
+              </h3>
+            ) : stats ? (
+              <>
+                <h3 className="mt-4 text-3xl font-bold text-slate-900">
+                  {confidenceTotal.toLocaleString()}
+                </h3>
+
+                <p className="mt-1 text-xs text-slate-400">
+                  Self-reported training confidence labels
+                </p>
+
+                <div className="mt-4 space-y-3">
+
+                  {/* Low Confidence */}
+                  <div>
+                    <div className="mb-1 flex items-center justify-between text-xs">
+                      <span className="font-medium text-red-600">
+                        Low
+                      </span>
+
+                      <span className="text-slate-500">
+                        {stats.low_confidence_count} (
+                        {confidencePercentage(
+                          stats.low_confidence_count,
+                        )}
+                        %)
+                      </span>
+                    </div>
+
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className="h-full rounded-full bg-red-400"
+                        style={{
+                          width: `${confidencePercentage(
+                            stats.low_confidence_count,
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Medium Confidence */}
+                  <div>
+                    <div className="mb-1 flex items-center justify-between text-xs">
+                      <span className="font-medium text-amber-600">
+                        Medium
+                      </span>
+
+                      <span className="text-slate-500">
+                        {stats.medium_confidence_count} (
+                        {confidencePercentage(
+                          stats.medium_confidence_count,
+                        )}
+                        %)
+                      </span>
+                    </div>
+
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className="h-full rounded-full bg-amber-400"
+                        style={{
+                          width: `${confidencePercentage(
+                            stats.medium_confidence_count,
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* High Confidence */}
+                  <div>
+                    <div className="mb-1 flex items-center justify-between text-xs">
+                      <span className="font-medium text-emerald-600">
+                        High
+                      </span>
+
+                      <span className="text-slate-500">
+                        {stats.high_confidence_count} (
+                        {confidencePercentage(
+                          stats.high_confidence_count,
+                        )}
+                        %)
+                      </span>
+                    </div>
+
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className="h-full rounded-full bg-emerald-400"
+                        style={{
+                          width: `${confidencePercentage(
+                            stats.high_confidence_count,
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                </div>
+              </>
+            ) : (
+              <h3 className="mt-4 text-3xl font-bold text-slate-900">
+                —
+              </h3>
+            )}
+          </div>
         </div>
       </section>
 
@@ -188,17 +401,48 @@ function DashboardPage() {
 
           <div className="mt-6 rounded-lg bg-slate-50 p-5 text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-xl text-blue-600">
-              +
+              {loading ? '...' : stats ? '✓' : '+'}
             </div>
 
             <h3 className="mt-3 font-semibold text-slate-800">
-              Ready for Data Collection
+              {loading
+                ? 'Loading Research Data'
+                : stats
+                  ? 'Research Data Available'
+                  : 'Ready for Data Collection'}
             </h3>
 
             <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-500">
-              Collected records and research progress will appear here
-              once data collection begins.
+              {loading
+                ? 'Retrieving research statistics from the database.'
+                : stats
+                  ? `${stats.total_participants} participants and ${stats.total_task_records} task records have been collected.`
+                  : 'Collected records and research progress will appear here once the backend connection is available.'}
             </p>
+
+            {stats && !loading && (
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <div className="rounded-lg bg-white p-3">
+                  <p className="text-xs text-slate-500">
+                    Training Sessions
+                  </p>
+
+                  <p className="mt-1 text-lg font-bold text-slate-900">
+                    {stats.training_sessions}
+                  </p>
+                </div>
+
+                <div className="rounded-lg bg-white p-3">
+                  <p className="text-xs text-slate-500">
+                    Prediction Sessions
+                  </p>
+
+                  <p className="mt-1 text-lg font-bold text-slate-900">
+                    {stats.prediction_sessions}
+                  </p>
+                </div>
+              </div>
+            )}
 
             <Link
               to="/admin/data-collection"

@@ -5,12 +5,16 @@ import type {
   TaskResult,
 } from '../../../types/models/session'
 
+import type { PredictionResponse } from '../../../services/api/prediction'
+
 export interface BankingSessionContextType {
   sessionId: string
   participantId: string
   mode: SessionMode
   taskResults: TaskResult[]
-  addTaskResult: (result: TaskResult) => void
+  predictionResults: PredictionResponse[]
+  addTaskResult: (result: TaskResult) => Promise<void>
+  addPredictionResult: (prediction: PredictionResponse) => void
   clearSession: () => void
 }
 

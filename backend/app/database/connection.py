@@ -12,3 +12,6 @@ engine = create_engine(
     DATABASE_URL,
     pool_pre_ping=True,
 )
+
+print("DATABASE CONNECTED TO:", engine.url.database)
+print("DATABASE SERVER:", engine.url.host)

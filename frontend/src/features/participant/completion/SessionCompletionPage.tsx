@@ -7,8 +7,13 @@ import { bankingTasks } from '../session/bankingTasks'
 function SessionCompletionPage() {
   const navigate = useNavigate()
 
-  const { participantId, mode, taskResults, clearSession } =
-    useBankingSession()
+  const {
+    participantId,
+    mode,
+    taskResults,
+    predictionResults,
+    clearSession,
+  } = useBankingSession()
 
   const { completedCount, totalTasks, allTasksCompleted } =
     useTaskProgress()
@@ -25,10 +30,12 @@ function SessionCompletionPage() {
           <h1 className="text-xl font-semibold text-slate-900">
             Session not completed
           </h1>
+
           <p className="text-sm text-slate-600 mt-2">
             Please complete all six banking tasks before viewing the
             completion summary.
           </p>
+
           <button
             onClick={() => navigate('/banking')}
             className="mt-6 bg-blue-600 text-white px-6 py-3 rounded-xl font-medium hover:bg-blue-700"
@@ -38,6 +45,51 @@ function SessionCompletionPage() {
         </div>
       </div>
     )
+  }
+
+  const formatConfidence = (value: string) =>
+    value.charAt(0).toUpperCase() + value.slice(1).toLowerCase()
+
+  const getPredictionForTask = (taskId: string) => {
+    const taskType = taskId === 'bill' ? 'bill_payment' : taskId
+
+    return predictionResults.find(
+      (prediction) =>
+        prediction.task_type.toLowerCase() === taskType.toLowerCase(),
+    )
+  }
+
+  const getPriorityStyle = (priority: string) => {
+    switch (priority.toLowerCase()) {
+      case 'high':
+        return 'bg-red-100 text-red-700'
+      case 'medium':
+        return 'bg-amber-100 text-amber-700'
+      default:
+        return 'bg-emerald-100 text-emerald-700'
+    }
+  }
+
+  const getDirectionStyle = (direction: string) => {
+    const normalized = direction.toLowerCase()
+
+    if (
+      normalized.includes('positive') ||
+      normalized.includes('increase') ||
+      normalized.includes('higher')
+    ) {
+      return 'text-emerald-700'
+    }
+
+    if (
+      normalized.includes('negative') ||
+      normalized.includes('decrease') ||
+      normalized.includes('lower')
+    ) {
+      return 'text-red-700'
+    }
+
+    return 'text-slate-600'
   }
 
   return (
@@ -97,24 +149,31 @@ function SessionCompletionPage() {
             A summary of your performance across the six banking tasks.
           </p>
 
-          <div className="mt-6 space-y-3">
+          <div className="mt-6 space-y-4">
             {bankingTasks.map((task) => {
               const result = taskResults.find(
-                (item) => item.taskId === task.id
+                (item) => item.taskId === task.id,
               )
 
               if (!result) return null
 
+              const prediction =
+                mode === 'prediction'
+                  ? getPredictionForTask(task.id)
+                  : undefined
+
               return (
                 <div
                   key={task.id}
-                  className="border border-slate-200 rounded-xl p-4"
+                  className="border border-slate-200 rounded-xl p-4 sm:p-5"
                 >
+                  {/* Task heading */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h3 className="font-semibold text-slate-900">
                         {task.number}. {task.name}
                       </h3>
+
                       <p className="text-xs text-emerald-600 mt-1">
                         Completed
                       </p>
@@ -123,6 +182,7 @@ function SessionCompletionPage() {
                     <span className="text-emerald-600 text-xl">✓</span>
                   </div>
 
+                  {/* Task metrics */}
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mt-4">
                     <div>
                       <p className="text-xs text-slate-500">
@@ -152,7 +212,224 @@ function SessionCompletionPage() {
                         </p>
                       </div>
                     )}
+
+                    {mode === 'prediction' && (
+                      <div>
+                        <p className="text-xs text-slate-500">
+                          AI-predicted confidence
+                        </p>
+
+                        {prediction ? (
+                          <p className="text-sm font-semibold text-blue-700 mt-1">
+                            {formatConfidence(
+                              prediction.predicted_confidence,
+                            )}
+                          </p>
+                        ) : (
+                          <p className="text-sm text-amber-600 mt-1">
+                            Prediction unavailable
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
+
+                  {/* Prediction details */}
+                  {mode === 'prediction' && prediction && (
+                    <div className="mt-4 space-y-4">
+                      {/* Probability section */}
+                      <div className="bg-blue-50 rounded-xl p-4">
+                        <p className="text-sm font-semibold text-blue-900">
+                          Confidence prediction probabilities
+                        </p>
+
+                        <div className="mt-3 space-y-3">
+                          {Object.entries(
+                            prediction.class_probabilities,
+                          ).map(([confidence, probability]) => (
+                            <div key={confidence}>
+                              <div className="flex justify-between text-xs text-slate-600 mb-1">
+                                <span>{formatConfidence(confidence)}</span>
+                                <span>
+                                  {(probability * 100).toFixed(2)}%
+                                </span>
+                              </div>
+
+                              <div className="h-2 bg-blue-100 rounded-full overflow-hidden">
+                                <div
+                                  className="h-full bg-blue-600 rounded-full"
+                                  style={{
+                                    width: `${probability * 100}%`,
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        <p className="text-xs text-blue-800 mt-4">
+                          Model version:{' '}
+                          {prediction.explanation.model_version ?? 'N/A'}
+                        </p>
+                      </div>
+
+                      {/* SHAP explanation */}
+                      {prediction.explanation && (
+                        <div className="bg-violet-50 border border-violet-100 rounded-xl p-4">
+                          <h4 className="text-sm font-semibold text-violet-900">
+                            Why did the model make this prediction?
+                          </h4>
+
+                          <p className="text-xs text-violet-700 mt-1">
+                            The following behavioural features contributed
+                            to the model's confidence prediction.
+                          </p>
+
+                          {prediction.explanation.explanation_method && (
+                            <p className="text-xs text-violet-700 mt-2">
+                              Explanation method:{' '}
+                              {prediction.explanation.explanation_method}
+                            </p>
+                          )}
+
+                          {prediction.explanation.feature_explanations?.length > 0 ? (
+                            <div className="mt-4 space-y-3">
+                              {prediction.explanation.feature_explanations.map(
+                                (feature, index) => (
+                                  <div
+                                    key={`${feature.feature}-${index}`}
+                                    className="bg-white rounded-lg p-3 border border-violet-100"
+                                  >
+                                    <div className="flex flex-wrap justify-between items-start gap-2">
+                                      <p className="text-sm font-medium text-slate-900">
+                                        {feature.feature}
+                                      </p>
+
+                                      <span
+                                        className={`text-xs font-semibold ${getDirectionStyle(
+                                          feature.direction,
+                                        )}`}
+                                      >
+                                        {feature.direction}
+                                      </span>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 gap-3 mt-2">
+                                      <div>
+                                        <p className="text-xs text-slate-500">
+                                          Behaviour value
+                                        </p>
+                                        <p className="text-sm font-medium text-slate-800 mt-1">
+                                          {Number(
+                                            feature.feature_value,
+                                          ).toFixed(3)}
+                                        </p>
+                                      </div>
+
+                                      <div>
+                                        <p className="text-xs text-slate-500">
+                                          SHAP value
+                                        </p>
+                                        <p
+                                          className={`text-sm font-semibold mt-1 ${
+                                            feature.shap_value >= 0
+                                              ? 'text-emerald-700'
+                                              : 'text-red-700'
+                                          }`}
+                                        >
+                                          {feature.shap_value >= 0
+                                            ? '+'
+                                            : ''}
+                                          {Number(
+                                            feature.shap_value,
+                                          ).toFixed(4)}
+                                        </p>
+                                      </div>
+                                    </div>
+                                  </div>
+                                ),
+                              )}
+                            </div>
+                          ) : (
+                            <p className="text-sm text-violet-700 mt-3">
+                              No individual feature explanations are
+                              available for this prediction.
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Recommendations */}
+                      {prediction.recommendations &&
+                        prediction.recommendations.length > 0 && (
+                          <div className="bg-amber-50 border border-amber-100 rounded-xl p-4">
+                            <h4 className="text-sm font-semibold text-amber-900">
+                              Recommended improvements
+                            </h4>
+
+                            <p className="text-xs text-amber-800 mt-1">
+                              Suggestions based on the observed
+                              behavioural patterns.
+                            </p>
+
+                            <div className="mt-4 space-y-3">
+                              {prediction.recommendations.map(
+                                (recommendation, index) => (
+                                  <div
+                                    key={`${recommendation.category}-${index}`}
+                                    className="bg-white border border-amber-100 rounded-lg p-3"
+                                  >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <h5 className="text-sm font-semibold text-slate-900">
+                                        {recommendation.title}
+                                      </h5>
+
+                                      <span
+                                        className={`text-xs font-semibold px-2 py-1 rounded-full ${getPriorityStyle(
+                                          recommendation.priority,
+                                        )}`}
+                                      >
+                                        {recommendation.priority.toUpperCase()} PRIORITY
+                                      </span>
+                                    </div>
+
+                                    <p className="text-xs text-slate-500 mt-2">
+                                      Category: {recommendation.category}
+                                    </p>
+
+                                    <p className="text-sm text-slate-700 mt-2">
+                                      <span className="font-medium">
+                                        Reason:
+                                      </span>{' '}
+                                      {recommendation.reason}
+                                    </p>
+
+                                    <p className="text-sm text-amber-800 mt-2">
+                                      <span className="font-medium">
+                                        Recommendation:
+                                      </span>{' '}
+                                      {recommendation.recommendation}
+                                    </p>
+                                  </div>
+                                ),
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                      {/* Fallback */}
+                      {!prediction.explanation &&
+                        (!prediction.recommendations ||
+                          prediction.recommendations.length === 0) && (
+                          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                            <p className="text-sm text-slate-600">
+                              Additional explanations and recommendations
+                              are not available for this task.
+                            </p>
+                          </div>
+                        )}
+                    </div>
+                  )}
                 </div>
               )
             })}
@@ -166,6 +443,7 @@ function SessionCompletionPage() {
               <h2 className="font-semibold text-blue-900">
                 Thank you for your Training Mode participation
               </h2>
+
               <p className="text-sm text-blue-800 mt-2">
                 Your task performance and self-reported confidence
                 ratings will support the preparation of the research
@@ -175,13 +453,14 @@ function SessionCompletionPage() {
           ) : (
             <>
               <h2 className="font-semibold text-blue-900">
-                Thank you for your Prediction Mode participation
+                Your confidence predictions
               </h2>
+
               <p className="text-sm text-blue-800 mt-2">
-                Your task behaviour has been recorded in this session.
-                Actual confidence predictions and explanations will
-                become available once the backend and trained machine
-                learning model are integrated.
+                The predictions below are generated by the trained
+                machine learning model based on your task behaviour.
+                They represent estimated confidence levels, not
+                measurements of your actual feelings.
               </p>
             </>
           )}

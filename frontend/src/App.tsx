@@ -52,8 +52,16 @@ function ParticipantTaskPage() {
   }
 
   // Preserve the complete session when moving between tasks
-  const handleTaskComplete = (result: TaskResult) => {
-    addTaskResult(result)
+  const handleTaskComplete = async (result: TaskResult) => {
+    try {
+      await addTaskResult(result)
+    } catch (error) {
+      console.error('Failed to save task record:', error)
+      alert(
+        'We could not save your task data. Please try again before continuing.',
+      )
+      return
+    }
 
     const currentTaskIndex = bankingTasks.findIndex(
       (task) => task.id === result.taskId

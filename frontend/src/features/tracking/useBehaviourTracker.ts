@@ -169,7 +169,7 @@ export function useBehaviourTracker() {
     }
 
     container.addEventListener('pointermove', handlePointerMove)
-    container.addEventListener('scroll', handleScroll, true)
+    window.addEventListener('scroll', handleScroll, true)
     container.addEventListener('focusin', handleFocus)
     container.addEventListener('input', handleFirstInput)
     container.addEventListener('beforeinput', handleCorrection)
@@ -178,7 +178,7 @@ export function useBehaviourTracker() {
       window.clearInterval(timer)
 
       container.removeEventListener('pointermove', handlePointerMove)
-      container.removeEventListener('scroll', handleScroll, true)
+      window.removeEventListener('scroll', handleScroll, true)
       container.removeEventListener('focusin', handleFocus)
       container.removeEventListener('input', handleFirstInput)
       container.removeEventListener('beforeinput', handleCorrection)

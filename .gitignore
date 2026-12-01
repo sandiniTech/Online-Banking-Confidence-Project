@@ -29,6 +29,7 @@ __pycache__/
 *.pkl
 *.pickle
 *.joblib
+!backend/app/ml/online_banking_confidence_model.joblib
 *.h5
 *.keras
 *.pt

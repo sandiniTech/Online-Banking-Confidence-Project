@@ -1,7 +1,10 @@
+
 import { useState, type ReactNode } from 'react'
 import type { TaskResult } from '../../../types/models/session'
+import type { PredictionResponse } from '../../../services/api/prediction'
 import { BankingSessionContext } from './BankingSessionContext'
 import { submitTaskRecord } from '../../../services/api/record'
+import { submitPrediction } from '../../../services/api/prediction'
 
 interface BankingSessionProviderProps {
   sessionId: string
@@ -17,19 +20,23 @@ export function BankingSessionProvider({
   children,
 }: BankingSessionProviderProps) {
   const [taskResults, setTaskResults] = useState<TaskResult[]>([])
+  const [predictionResults, setPredictionResults] = useState<PredictionResponse[]>([])
 
-  const addTaskResult = (result: TaskResult) => {
-    setTaskResults((previousResults) => {
-      const existingResults = previousResults.filter(
-        (item) => item.taskId !== result.taskId,
+  const addPredictionResult = (prediction: PredictionResponse) => {
+    setPredictionResults((previous) => {
+      const existing = previous.filter(
+        (item) => item.task_type !== prediction.task_type,
       )
-
-      return [...existingResults, result]
+      return [...existing, prediction]
     })
+  }
+
+  const addTaskResult = async (result: TaskResult): Promise<void> => {
+    const taskType = result.taskId === 'bill' ? 'bill_payment' : result.taskId
 
     const record = {
       session_id: sessionId,
-      task_type: result.taskId,
+      task_type: taskType,
       behaviour: result.metrics,
       ...(mode === 'training' && result.selfConfidenceRating
         ? {
@@ -42,13 +49,30 @@ export function BankingSessionProvider({
         : {}),
     }
 
-    submitTaskRecord(record).catch((error) => {
-      console.error('Failed to submit task record:', error)
+    if (mode === 'prediction') {
+      const prediction = await submitPrediction({
+        session_id: sessionId,
+        task_type: taskType,
+        behaviour: result.metrics,
+      })
+
+      addPredictionResult(prediction)
+    } else {
+      await submitTaskRecord(record)
+    }
+
+    setTaskResults((previousResults) => {
+      const existingResults = previousResults.filter(
+        (item) => item.taskId !== result.taskId,
+      )
+
+      return [...existingResults, result]
     })
   }
 
   const clearSession = () => {
     setTaskResults([])
+    setPredictionResults([])
   }
 
   return (
@@ -58,7 +82,9 @@ export function BankingSessionProvider({
         participantId,
         mode,
         taskResults,
+        predictionResults,
         addTaskResult,
+        addPredictionResult,
         clearSession,
       }}
     >
